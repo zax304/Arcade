@@ -361,7 +361,7 @@ function createPeerConnection() {
   };
   peerConnection.onconnectionstatechange = () => {
     if (['failed', 'disconnected'].includes(peerConnection?.connectionState)) {
-      connectionStatus.textContent = `Peer connection ${peerConnection.connectionState}.`;
+      connectionStatus.textContent = 'Direct connection unavailable. Arcade relay is handling video, chat and Player 2 controls.';
     }
   };
   peerConnection.ondatachannel = event => setupDataChannel(event.channel);
@@ -786,7 +786,7 @@ function forwardPeerKey(event, action) {
   const control = Object.keys(p2KeyBindings).find(name => p2KeyBindings[name] === event.code);
   if (!control) return;
   event.preventDefault();
-  dataChannel.send(JSON.stringify({ type: 'remote-key', action, code: P2_DEFAULT_KEYS[control], key: event.key }));
+  socket.emit('arcade-key', { action, code: P2_DEFAULT_KEYS[control], key: event.key });
 }
 
 // Snes9x exposes Player 1 keyboard mapping and one shared gamepad mapping.
