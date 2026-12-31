@@ -236,7 +236,7 @@ function renderGames() {
   `).join("");
 }
 
-const serverUrl = `${window.location.protocol}//${window.location.hostname}:3000`;
+const serverUrl = 'https://arcade-1gfy.onrender.com';
 const socket = io(serverUrl);
 const liveLobby = document.querySelector("#liveLobby");
 const joinCodeStatus = document.querySelector("#joinCodeStatus");
