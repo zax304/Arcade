@@ -770,7 +770,7 @@ function startHostVideoStream() {
     context.drawImage(sourceCanvas, 0, 0, relayCanvas.width, relayCanvas.height);
     const frame = relayCanvas.toDataURL('image/jpeg', 0.45);
     if (frame.length <= 250000) socket.volatile.emit('arcade-frame', frame);
-  }, 66);
+  }, 33);
 }
 function blockHostLocalP2Input(event) {
   if (isRoomHost && currentRoom?.players.length > 1 && !dispatchingRemoteKey && P2_DEFAULT_CODES.has(event.code)) {
