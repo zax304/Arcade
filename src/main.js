@@ -469,7 +469,6 @@ socket.on('room-updated', room => {
 });
 socket.on('webrtc-offer', async ({ sender, offer }) => {
   try {
-    resetPeerConnection();
     connectionStatus.textContent = 'Receiving peer connection...';
     const pc = createPeerConnection();
     await pc.setRemoteDescription(offer);
