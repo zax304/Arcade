@@ -127,7 +127,7 @@ io.on('connection', socket => {
     const room = roomCode && rooms.get(roomCode);
     if (!room || room.hostId !== socket.id || !room.players.has(socket.id)) return;
     const peerId = [...room.players.keys()].find(id => id !== socket.id);
-    if (peerId && frame && frame.byteLength <= 250000) io.to(peerId).volatile.emit('arcade-frame', frame);
+    if (peerId && typeof frame === 'string' && frame.length <= 250000) io.to(peerId).volatile.emit('arcade-frame', frame);
   });
   socket.on('leave-room', () => leaveCurrentRoom(socket));
   socket.on('webrtc-offer', ({ target, offer } = {}) => relayToRoomPeer(socket, target, 'webrtc-offer', { offer }));
