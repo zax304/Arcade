@@ -293,6 +293,7 @@ function showLobby(room) {
     <div class="lobby-player"><span class="gamepad-dot"></span><span>${escapeHTML(player.name)}${player.id === room.hostId ? ' · Host' : ''}</span><small>Player ${index + 1}</small></div>
   `).join('');
   if (room.players.length < 2) connectionStatus.textContent = 'Room is live. Waiting for another player...';
+  document.querySelector('#sendP2PMessage').disabled = room.players.length < 2 || !socket.connected;
   updateControllerPanels();
   roomList.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
@@ -669,7 +670,7 @@ document.querySelector('#p2pMessageForm').addEventListener('submit', event => {
   event.preventDefault();
   const input = document.querySelector('#p2pMessage');
   const message = input.value.trim();
-  if (!message || dataChannel?.readyState !== 'open') return;
+  if (!message || !currentRoom || currentRoom.players.length < 2 || !socket.connected) return;
   socket.emit('arcade-chat', message);
   addP2PMessage('You', message);
   input.value = '';
@@ -779,7 +780,7 @@ window.addEventListener('keyup', blockHostLocalP2Input, true);
 window.addEventListener('keydown', event => forwardPeerKey(event, 'keydown'));
 window.addEventListener('keyup', event => forwardPeerKey(event, 'keyup'));
 function forwardPeerKey(event, action) {
-  if (isRoomHost || !currentRoom || dataChannel?.readyState !== 'open') return;
+  if (isRoomHost || !currentRoom || !socket.connected) return;
   const target = event.target;
   if (target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(target.tagName))) return;
   const control = Object.keys(p2KeyBindings).find(name => p2KeyBindings[name] === event.code);
@@ -856,7 +857,7 @@ const p1TouchCodes = {
 function sendTouchInput(control, action) {
   const isPeer = Boolean(currentRoom && !isRoomHost);
   if (isPeer) {
-    if (dataChannel?.readyState !== 'open') return;
+    if (!socket.connected || !currentRoom) return;
     socket.emit('arcade-key', { action, code: P2_DEFAULT_KEYS[control], key: '' });
     return;
   }
