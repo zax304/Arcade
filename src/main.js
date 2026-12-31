@@ -329,7 +329,7 @@ function setupDataChannel(channel) {
 
     if (isRoomHost && payload?.type === 'remote-key' && P2_DEFAULT_CODES.has(payload.code) && ['keydown', 'keyup'].includes(payload.action)) {
       dispatchingRemoteKey = true;
-      window.dispatchEvent(new KeyboardEvent(payload.action, {
+      document.dispatchEvent(new KeyboardEvent(payload.action, {
         code: payload.code,
         key: payload.key || '',
         bubbles: true,
@@ -515,7 +515,7 @@ socket.on('arcade-chat', ({ sender, message } = {}) => {
 socket.on('arcade-key', ({ action, code, key } = {}) => {
   if (!isRoomHost || !P2_DEFAULT_CODES.has(code) || !['keydown', 'keyup'].includes(action)) return;
   dispatchingRemoteKey = true;
-  window.dispatchEvent(new KeyboardEvent(action, { code, key: key || '', bubbles: true, cancelable: true }));
+  document.dispatchEvent(new KeyboardEvent(action, { code, key: key || '', bubbles: true, cancelable: true }));
   dispatchingRemoteKey = false;
 });
 socket.on('arcade-frame', frame => {
