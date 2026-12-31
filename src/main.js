@@ -508,6 +508,32 @@ socket.on('disconnect', () => {
   connectionStatus.textContent = 'Disconnected from Arcade server.';
   resetPeerConnection();
 });
+socket.on('arcade-chat', ({ sender, message } = {}) => {
+  if (typeof message === 'string') addP2PMessage(sender || 'Peer', message);
+});
+socket.on('arcade-key', ({ action, code, key } = {}) => {
+  if (!isRoomHost || !P2_DEFAULT_CODES.has(code) || !['keydown', 'keyup'].includes(action)) return;
+  dispatchingRemoteKey = true;
+  window.dispatchEvent(new KeyboardEvent(action, { code, key: key || '', bubbles: true, cancelable: true }));
+  dispatchingRemoteKey = false;
+});
+socket.on('arcade-frame', frame => {
+  if (isRoomHost || typeof frame !== 'string') return;
+  let image = document.querySelector('#peerGameFrame');
+  if (!image) {
+    image = document.createElement('img');
+    image.id = 'peerGameFrame';
+    image.alt = 'Host game stream';
+    image.style.width = '100%';
+    image.style.height = '100%';
+    image.style.objectFit = 'contain';
+    const stage = document.querySelector('#stage');
+    stage.replaceChildren(image);
+    stage.classList.add('remote-game-stage');
+  }
+  image.src = frame;
+  connectionStatus.textContent = 'Receiving the host game stream through Arcade relay.';
+});
 
 document.querySelector('#createRoom').addEventListener('click', () => modal.classList.remove('hidden'));
 document.querySelector('#closeModal').addEventListener('click', () => modal.classList.add('hidden'));
@@ -644,7 +670,7 @@ document.querySelector('#p2pMessageForm').addEventListener('submit', event => {
   const input = document.querySelector('#p2pMessage');
   const message = input.value.trim();
   if (!message || dataChannel?.readyState !== 'open') return;
-  dataChannel.send(message);
+  socket.emit('arcade-chat', message);
   addP2PMessage('You', message);
   input.value = '';
 });
@@ -720,30 +746,28 @@ function updateControllerPanels() {
 function startHostVideoStream() {
   if (!isRoomHost) return;
   const sourceCanvas = document.querySelector('#stage canvas');
-  if (!sourceCanvas || typeof HTMLCanvasElement.prototype.captureStream !== 'function') {
-    document.querySelector('#romStatus').textContent += ' (Screen streaming unavailable in this browser.)';
+  if (!sourceCanvas) {
+    document.querySelector('#romStatus').textContent += ' (Screen streaming unavailable until the game canvas appears.)';
     return;
   }
-
-  // Capture the emulator canvas directly. The old intermediate canvas relied
-  // on setInterval, which Chromium heavily throttles in minimised windows.
   if (hostVideoStream) hostVideoStream.getTracks().forEach(track => track.stop());
-  if (hostCaptureTimer) {
-    clearInterval(hostCaptureTimer);
-    hostCaptureTimer = null;
-  }
-  hostVideoStream = sourceCanvas.captureStream(30);
-  hostVideoTrack = hostVideoStream.getVideoTracks()[0] || null;
-  if (hostVideoSender && hostVideoTrack) {
-    hostVideoSender.replaceTrack(hostVideoTrack).then(() => {
-      connectionStatus.textContent = 'Game screen is being streamed to the peer.';
-    }).catch(error => {
-      console.error(error);
-      connectionStatus.textContent = `Could not stream game screen: ${error.message}`;
-    });
-  }
-}
+  if (hostCaptureTimer) clearInterval(hostCaptureTimer);
+  hostVideoStream = sourceCanvas.captureStream?.(30) || null;
+  hostVideoTrack = hostVideoStream?.getVideoTracks()[0] || null;
+  if (hostVideoSender && hostVideoTrack) hostVideoSender.replaceTrack(hostVideoTrack).catch(console.error);
 
+  const relayCanvas = document.createElement('canvas');
+  const scale = Math.min(1, 640 / sourceCanvas.width);
+  relayCanvas.width = Math.max(1, Math.round(sourceCanvas.width * scale));
+  relayCanvas.height = Math.max(1, Math.round(sourceCanvas.height * scale));
+  const context = relayCanvas.getContext('2d');
+  hostCaptureTimer = setInterval(() => {
+    if (!currentRoom || !isRoomHost || !context) return;
+    context.drawImage(sourceCanvas, 0, 0, relayCanvas.width, relayCanvas.height);
+    const frame = relayCanvas.toDataURL('image/jpeg', 0.45);
+    if (frame.length <= 250000) socket.volatile.emit('arcade-frame', frame);
+  }, 200);
+}
 function blockHostLocalP2Input(event) {
   if (isRoomHost && currentRoom?.players.length > 1 && !dispatchingRemoteKey && P2_DEFAULT_CODES.has(event.code)) {
     event.preventDefault();
@@ -833,9 +857,7 @@ function sendTouchInput(control, action) {
   const isPeer = Boolean(currentRoom && !isRoomHost);
   if (isPeer) {
     if (dataChannel?.readyState !== 'open') return;
-    dataChannel.send(JSON.stringify({
-      type: 'remote-key', action, code: P2_DEFAULT_KEYS[control], key: ''
-    }));
+    socket.emit('arcade-key', { action, code: P2_DEFAULT_KEYS[control], key: '' });
     return;
   }
   const code = p1TouchCodes[control];
