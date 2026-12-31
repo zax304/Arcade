@@ -520,11 +520,13 @@ socket.on('arcade-key', ({ action, code, key } = {}) => {
 });
 socket.on('arcade-frame', frame => {
   if (isRoomHost || typeof frame !== 'string') return;
+  if (peerConnection?.connectionState === 'connected' && document.querySelector('#peerGameVideo')) return;
   let image = document.querySelector('#peerGameFrame');
   if (!image) {
     image = document.createElement('img');
     image.id = 'peerGameFrame';
     image.alt = 'Host game stream';
+    image.decoding = 'async';
     image.style.width = '100%';
     image.style.height = '100%';
     image.style.objectFit = 'contain';
@@ -764,10 +766,11 @@ function startHostVideoStream() {
   const context = relayCanvas.getContext('2d');
   hostCaptureTimer = setInterval(() => {
     if (!currentRoom || !isRoomHost || !context) return;
+    if (peerConnection?.connectionState === 'connected' && hostVideoSender?.track === hostVideoTrack) return;
     context.drawImage(sourceCanvas, 0, 0, relayCanvas.width, relayCanvas.height);
     const frame = relayCanvas.toDataURL('image/jpeg', 0.45);
     if (frame.length <= 250000) socket.volatile.emit('arcade-frame', frame);
-  }, 200);
+  }, 66);
 }
 function blockHostLocalP2Input(event) {
   if (isRoomHost && currentRoom?.players.length > 1 && !dispatchingRemoteKey && P2_DEFAULT_CODES.has(event.code)) {
