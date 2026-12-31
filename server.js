@@ -102,6 +102,33 @@ io.on('connection', socket => {
     sendRoomLists();
   });
 
+  socket.on('arcade-chat', (message = '') => {
+    const code = socket.data.roomCode;
+    const room = code && rooms.get(code);
+    if (!room || !room.players.has(socket.id)) return;
+    const text = String(message).trim().slice(0, 160);
+    if (!text) return;
+    for (const playerId of room.players.keys()) {
+      if (playerId !== socket.id) io.to(playerId).emit('arcade-chat', {
+        sender: room.players.get(socket.id).name,
+        message: text
+      });
+    }
+  });
+  socket.on('arcade-key', ({ action, code: keyCode, key } = {}) => {
+    const roomCode = socket.data.roomCode;
+    const room = roomCode && rooms.get(roomCode);
+    if (!room || !room.players.has(socket.id) || room.hostId === socket.id) return;
+    if (!['keydown', 'keyup'].includes(action) || typeof keyCode !== 'string' || keyCode.length > 24) return;
+    io.to(room.hostId).emit('arcade-key', { action, code: keyCode, key: String(key || '').slice(0, 12) });
+  });
+  socket.on('arcade-frame', frame => {
+    const roomCode = socket.data.roomCode;
+    const room = roomCode && rooms.get(roomCode);
+    if (!room || room.hostId !== socket.id || !room.players.has(socket.id)) return;
+    const peerId = [...room.players.keys()].find(id => id !== socket.id);
+    if (peerId && frame && frame.byteLength <= 250000) io.to(peerId).volatile.emit('arcade-frame', frame);
+  });
   socket.on('leave-room', () => leaveCurrentRoom(socket));
   socket.on('webrtc-offer', ({ target, offer } = {}) => relayToRoomPeer(socket, target, 'webrtc-offer', { offer }));
   socket.on('webrtc-answer', ({ target, answer } = {}) => relayToRoomPeer(socket, target, 'webrtc-answer', { answer }));
