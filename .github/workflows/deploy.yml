@@ -36,6 +36,11 @@ jobs:
       - name: Build Vite app
         run: npm run build
 
+      - name: Copy Snes9x runtime assets
+        run: |
+          mkdir -p dist/assets
+          cp assets/snes9x-D4qtOktR.js assets/snes9x.wasm dist/assets/
+
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
