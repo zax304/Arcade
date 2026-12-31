@@ -40,6 +40,7 @@ jobs:
         run: |
           mkdir -p dist/assets
           cp assets/snes9x-D4qtOktR.js assets/snes9x.wasm dist/assets/
+          cp assets/snes9x.wasm dist/snes9x.wasm
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
